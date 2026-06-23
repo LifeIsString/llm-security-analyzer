@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Security Analyzer Dashboard</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f0f2f5;
+            color: #1a1a2e;
+        }
+        .navbar {
+            background: #1a1a2e;
+            color: white;
+            padding: 16px 32px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .navbar h1 { font-size: 20px; }
+        .navbar span { color: #aaa; font-size: 13px; }
+        .container { max-width: 1000px; margin: 0 auto; padding: 24px; }
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        }
+        .card h2 { font-size: 16px; margin-bottom: 16px; color: #1a1a2e; }
+        .input-group {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+        .input-group input {
+            flex: 1;
+            padding: 10px 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            outline: none;
+        }
+        .input-group input:focus { border-color: #1a1a2e; }
+        .btn {
+            padding: 10px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .btn-primary { background: #1a1a2e; color: white; }
+        .btn-primary:hover { background: #2d2d5e; }
+        .btn-primary:disabled { background: #999; cursor: not-allowed; }
+        .upload-area {
+            border: 2px dashed #ccc;
+            border-radius: 12px;
+            padding: 40px;
+            text-align: center;
+            cursor: pointer;
+        }
+        .upload-area:hover { border-color: #1a1a2e; background: #f8f9fa; }
+        .upload-area input { display: none; }
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        .stat {
+            background: white;
+            border-radius: 10px;
+            padding: 16px;
+            text-align: center;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+        }
+        .stat .num { font-size: 28px; font-weight: 700; }
+        .stat .lbl { font-size: 11px; color: #888; text-transform: uppercase; letter-spacing: 1px; }
+        .stat.high .num { color: #e74c3c; }
+        .stat.medium .num { color: #f39c12; }
+        .stat.low .num { color: #3498db; }
+        .stat.total .num { color: #1a1a2e; }
+        .finding-item {
+            padding: 12px;
+            border-left: 4px solid #ddd;
+            margin-bottom: 8px;
+            background: #f8f9fa;
+            border-radius: 0 8px 8px 0;
+        }
+        .finding-item.high { border-color: #e74c3c; }
+        .finding-item.medium { border-color: #f39c12; }
+        .finding-item.low { border-color: #3498db; }
+        .finding-item .sev { font-size: 11px; font-weight: 600; text-transform: uppercase; }
+        .finding-item .sev.high { color: #e74c3c; }
+        .finding-item .sev.medium { color: #f39c12; }
+        .finding-item .sev.low { color: #3498db; }
+        .finding-item .name { font-weight: 600; font-size: 14px; margin: 2px 0; }
+        .finding-item .loc { font-size: 12px; color: #888; }
+        .finding-item .desc { font-size: 13px; color: #555; margin-top: 4px; }
+        .summary-box {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 16px;
+            font-size: 14px;
+            line-height: 1.7;
+            white-space: pre-wrap;
+        }
+        .spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid #ccc;
+            border-top-color: #1a1a2e;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin-right: 8px;
+            vertical-align: middle;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .hidden { display: none; }
+        @media (max-width: 600px) {
+            .stats { grid-template-columns: repeat(2, 1fr); }
+            .input-group { flex-direction: column; }
+        }
+    </style>
+</head>
+<body>
+    <div class="navbar">
+        <h1>Security Analyzer</h1>
+        <span>v1.0.0</span>
+    </div>
+
+    <div class="container">
+        <div class="card">
+            <h2>Scan a Project</h2>
+            <div class="input-group">
+                <input type="text" id="targetPath" placeholder="Local project path, e.g., /path/to/project">
+                <input type="text" id="projectName" placeholder="Project name (optional)">
+                <button class="btn btn-primary" onclick="scanProject()" id="scanBtn">Scan</button>
+            </div>
+            <p style="font-size:12px;color:#888;">Or upload a zip file:</p>
+            <div class="upload-area" id="uploadArea" onclick="document.getElementById('fileInput').click()">
+                <p style="font-size:24px;margin-bottom:8px;">+</p>
+                <p style="font-weight:600;">Click to upload or drop a zip file</p>
+                <p style="font-size:12px;color:#888;margin-top:4px;">Max 16MB</p>
+                <input type="file" id="fileInput" accept=".zip" onchange="uploadScan()">
+            </div>
+        </div>
+
+        <div id="results" class="hidden">
+            <h2 style="margin-bottom:12px;">Scan Results</h2>
+            <div class="stats" id="stats"></div>
+
+            <div class="card">
+                <h2>Assessment</h2>
+                <div class="summary-box" id="summary"></div>
+            </div>
+
+            <div class="card">
+                <h2>Detailed Findings</h2>
+                <div id="findingsList"></div>
+            </div>
+        </div>
+
+        <div id="loading" class="hidden" style="text-align:center;padding:40px;">
+            <div class="spinner" style="width:32px;height:32px;border-width:3px;"></div>
+            <p style="margin-top:12px;color:#888;">Scanning...</p>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = '';
+
+        async function scanProject() {
+            const target = document.getElementById('targetPath').value.trim();
+            const name = document.getElementById('projectName').value.trim() || target.split('/').pop();
+
+            if (!target) {
+                alert('Please enter a project path');
+                return;
+            }
+
+            document.getElementById('loading').classList.remove('hidden');
+            document.getElementById('results').classList.add('hidden');
+            document.getElementById('scanBtn').disabled = true;
+
+            try {
+                const resp = await fetch(`${API_BASE}/api/scan`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ target, name })
+                });
+                const data = await resp.json();
+                if (data.error) {
+                    alert('Error: ' + data.error);
+                    return;
+                }
+                showResults(data);
+            } catch (e) {
+                alert('Error: ' + e.message);
+            } finally {
+                document.getElementById('loading').classList.add('hidden');
+                document.getElementById('scanBtn').disabled = false;
+            }
+        }
+
+        async function uploadScan() {
+            const fileInput = document.getElementById('fileInput');
+            if (!fileInput.files.length) return;
+
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+            const name = document.getElementById('projectName').value.trim();
+            if (name) formData.append('name', name);
+
+            document.getElementById('loading').classList.remove('hidden');
+            document.getElementById('results').classList.add('hidden');
+
+            try {
+                const resp = await fetch(`${API_BASE}/api/scan/upload`, {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await resp.json();
+                if (data.error) {
+                    alert('Error: ' + data.error);
+                    return;
+                }
+                showResults(data);
+            } catch (e) {
+                alert('Error: ' + e.message);
+            } finally {
+                document.getElementById('loading').classList.add('hidden');
+            }
+        }
+
+        function showResults(data) {
+            document.getElementById('stats').innerHTML = `
+                <div class="stat total"><div class="num">${data.total}</div><div class="lbl">Total Issues</div></div>
+                <div class="stat high"><div class="num">${data.high}</div><div class="lbl">High</div></div>
+                <div class="stat medium"><div class="num">${data.medium}</div><div class="lbl">Medium</div></div>
+                <div class="stat low"><div class="num">${data.low}</div><div class="lbl">Low</div></div>
+            `;
+
+            document.getElementById('summary').textContent = data.summary || 'No summary available.';
+
+            const list = document.getElementById('findingsList');
+            list.innerHTML = '';
+            (data.findings || []).forEach(f => {
+                const sev = (f.severity || 'low').toLowerCase();
+                const div = document.createElement('div');
+                div.className = `finding-item ${sev}`;
+                div.innerHTML = `
+                    <div class="sev ${sev}">${sev}</div>
+                    <div class="name">${f.test_name || 'Unknown'}</div>
+                    <div class="loc">${f.file ? f.file.split('/').pop() : '?'}:${f.line || '?'}</div>
+                    <div class="desc">${f.description || ''}</div>
+                `;
+                list.appendChild(div);
+            });
+
+            if (data.findings && data.findings.length === 0) {
+                list.innerHTML = '<p style="color:#888;">No issues found.</p>';
+            }
+
+            document.getElementById('results').classList.remove('hidden');
+            document.getElementById('results').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        const uploadArea = document.getElementById('uploadArea');
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.style.borderColor = '#1a1a2e';
+            uploadArea.style.background = '#f8f9fa';
+        });
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.style.borderColor = '#ccc';
+            uploadArea.style.background = '';
+        });
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.style.borderColor = '#ccc';
+            uploadArea.style.background = '';
+            if (e.dataTransfer.files.length) {
+                document.getElementById('fileInput').files = e.dataTransfer.files;
+                uploadScan();
+            }
+        });
+    </script>
+</body>
+</html>
